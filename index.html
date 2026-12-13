@@ -333,20 +333,7 @@ select:focus-visible, input:focus-visible, button:focus-visible, .chip:focus-vis
 @media (prefers-reduced-motion: reduce) { .gauge .mark, .bar > span { transition: none; } }
 
 </style>
-  <style>
 
-/* Ton ancien CSS */
-
-/* NOUVEAU CODE */
-body {
-  background: url("fond-sombre.jpg") center / cover fixed;
-}
-
-:root[data-theme="light"] body {
-  background: url("fond-clair.jpg") center / cover fixed;
-}
-
-</style>
 </head>
 <body>
 
@@ -386,9 +373,39 @@ body {
     <h1>Elkapø <em>Électrique</em></h1>
     <p>Surveillance &amp; Contrôle – Tableau Triphasé</p>
   </div>
-  <button type="button" class="chip" id="chip" data-level="" aria-label="État de la liaison avec le coffret" title="État de la liaison">
-    <i></i><span class="chip-t" id="chipT">Simulation</span><svg class="ic"><use href="#i-bt"/></svg>
-  </button>
+ <div class="conn-hub" id="connHub" style="position:relative; display:inline-flex; align-items:center;">
+        <button type="button" class="chip" id="btnTopConnect" aria-haspopup="true" aria-expanded="false" aria-label="État de la liaison avec le coffret" style="cursor:pointer;">
+          <i id="topConnDot"></i>
+          <span class="chip-t" id="topConnLabel">Bluetooth</span>
+          <svg class="ic"><use href="#i-bt"/></svg>
+          <span style="opacity:.7; font-size:10px; margin-left:2px;">▾</span>
+        </button>
+
+        <div id="connMenu" hidden style="position:absolute; right:0; top:calc(100% + 8px); width:235px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px; box-shadow:0 14px 34px rgba(0,0,0,.45); z-index:999; backdrop-filter:blur(14px);">
+          <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; opacity:.6; padding:4px 8px 6px;">Liaison coffret</div>
+
+          <button type="button" data-conn-mode="ble" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:9px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+            <span>🔵 Bluetooth BLE (ESP32)</span>
+            <span class="chk" style="opacity:0;">✓</span>
+          </button>
+
+          <button type="button" data-conn-mode="esp_ap" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:9px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+            <span>📡 ESP32 Direct (AP)</span>
+            <span class="chk" style="opacity:0;">✓</span>
+          </button>
+
+          <button type="button" data-conn-mode="wifi_lan" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:9px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+            <span>📶 Wi-Fi Local (IP)</span>
+            <span class="chk" style="opacity:0;">✓</span>
+          </button>
+
+          <div style="height:1px; background:var(--line); margin:6px 4px;"></div>
+
+          <button type="button" id="btnConnAction" style="width:100%; border:0; border-radius:10px; padding:9px 10px; font-weight:700; font-size:13px; cursor:pointer; background:#2563eb; color:#fff;">
+            Connecter maintenant
+          </button>
+        </div>
+      </div>
 </header>
 
 <main>

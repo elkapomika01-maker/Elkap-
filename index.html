@@ -1376,7 +1376,7 @@ if (typeof log === 'function') {
       sendSystemNotif('⚠️ Alarme Elkapø électrique', msg);
     } else if (level === 'warn') {
       playAlarmTone('warn');
-    }
+    };
     /* === 2. BOUTON UNIFIÉ : 1. CÂBLE USB | 2. BLUETOOTH (HC-05/BLE) | 3. WI-FI ESP32 === */
 var connPref = {
   type: localStorage.getItem('elkapo_conn_type') || 'bt',

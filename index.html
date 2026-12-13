@@ -1379,14 +1379,13 @@ if (typeof log === 'function') {
     }
     /* === 2. BOUTON UNIFIÉ : 1. CÂBLE USB | 2. BLUETOOTH (HC-05/BLE) | 3. WI-FI ESP32 === */
 var connPref = {
-  type: localStorage.getItem('elkapo_conn_type') || 'bt', // 'usb' | 'bt' | 'wifi'
+  type: localStorage.getItem('elkapo_conn_type') || 'bt',
   wifiHost: localStorage.getItem('elkapo_esp_ip') || '192.168.4.1',
   baudRate: parseInt(localStorage.getItem('elkapo_baud') || '9600', 10)
 };
 var ws = null;
 var serialPort = null;
 var serialReader = null;
-var serialWriter = null;
 var serialKeepReading = false;
 
 function updateTopConnUI() {
@@ -1427,11 +1426,10 @@ function updateTopConnUI() {
   }
 }
 
-/* --- MODE 1 : CONNEXION PAR CÂBLE DIRECT (USB / SÉRIE OTG OU PC) --- */
 async function connectDirectUsb() {
   if (!('serial' in navigator)) {
-    if (typeof log === 'function') log('crit', 'Port série USB non supporté sur ce navigateur (utilisez Chrome PC ou Android avec adaptateur série).');
-    alert('La connexion câble direct (Web Serial) nécessite Chrome sur ordinateur ou une passerelle USB Série sur téléphone.');
+    if (typeof log === 'function') log('crit', 'Port série USB non supporté sur ce navigateur.');
+    alert('La connexion par câble direct nécessite Chrome sur PC ou un adaptateur série compatible.');
     return;
   }
   var dot = document.getElementById('topConnDot');
@@ -1439,10 +1437,10 @@ async function connectDirectUsb() {
 
   try {
     serialPort = await navigator.serial.requestPort();
-    await serialPort.open({ baudRate: connPref.baudRate }); // 9600 bauds par défaut (compatible Arduino & HC-05)
+    await serialPort.open({ baudRate: connPref.baudRate });
 
     if (typeof s !== 'undefined') s.mode = 'live';
-    if (typeof log === 'function') log('info', 'Prototype connecté par câble USB direct (' + connPref.baudRate + ' bauds)');
+    if (typeof log === 'function') log('info', 'Connecté par câble USB (' + connPref.baudRate + ' bauds)');
     updateTopConnUI();
     if (typeof renderAll === 'function') renderAll();
 
@@ -1465,7 +1463,7 @@ async function connectDirectUsb() {
       }
     }
   } catch (e) {
-    if (typeof log === 'function') log('warn', 'Connexion câble annulée ou interrompue : ' + e.message);
+    if (typeof log === 'function') log('warn', 'Câble USB interrompu : ' + e.message);
     await disconnectDirectUsb();
   }
 }
@@ -1483,23 +1481,19 @@ async function disconnectDirectUsb() {
   }
 }
 
-/* --- MODE 2 : CONNEXION BLUETOOTH À PROXIMITÉ (HC-05 / BLE) --- */
 function connectBluetoothProximity() {
-  // 1. Si l'application dispose de la fonction BLE native (ESP32 BLE / HM-10), on la lance
   if ('bluetooth' in navigator && typeof connect === 'function') {
     connect();
     return;
   }
-  // 2. Sinon, si le HC-05 est appairé en port série Bluetooth (COM) sur l'appareil, on passe par le port série
   if ('serial' in navigator) {
-    if (typeof log === 'function') log('info', 'Sélectionnez le port série du module Bluetooth HC-05...');
+    if (typeof log === 'function') log('info', 'Sélectionnez le port série du module HC-05...');
     connectDirectUsb();
     return;
   }
   if (typeof log === 'function') log('crit', 'Bluetooth Web indisponible sur ce navigateur.');
 }
 
-/* --- MODE 3 : CONNEXION WI-FI À DISTANCE (ESP32) --- */
 function connectWifiRemote(host) {
   var cleanHost = host.replace(/^ws:\/\/|^http:\/\//i, '').trim();
   var url = cleanHost.indexOf(':') !== -1 ? 'ws://' + cleanHost : 'ws://' + cleanHost + ':81';
@@ -1512,7 +1506,7 @@ function connectWifiRemote(host) {
 
     ws.onopen = function () {
       if (typeof s !== 'undefined') s.mode = 'live';
-      if (typeof log === 'function') log('info', 'Connecté à distance via ESP32 Wi-Fi (' + cleanHost + ')');
+      if (typeof log === 'function') log('info', 'Connecté en Wi-Fi ESP32 (' + cleanHost + ')');
       updateTopConnUI();
       if (typeof renderAll === 'function') renderAll();
     };
@@ -1528,28 +1522,26 @@ function connectWifiRemote(host) {
     ws.onclose = function () {
       if (typeof s !== 'undefined' && s.mode === 'live') {
         s.mode = 'sim';
-        if (typeof log === 'function') log('warn', 'Connexion Wi-Fi ESP32 fermée — retour simulation');
+        if (typeof log === 'function') log('warn', 'Wi-Fi ESP32 fermé — retour simulation');
         updateTopConnUI();
         if (typeof renderAll === 'function') renderAll();
       }
     };
 
     ws.onerror = function () {
-      if (typeof log === 'function') log('crit', 'ESP32 injoignable en Wi-Fi (' + cleanHost + ')');
+      if (typeof log === 'function') log('crit', 'ESP32 injoignable (' + cleanHost + ')');
       updateTopConnUI();
     };
   } catch (e) {
-    if (typeof log === 'function') log('crit', 'Erreur Wi-Fi ESP32 : ' + e.message);
+    if (typeof log === 'function') log('crit', 'Erreur Wi-Fi : ' + e.message);
   }
 }
 
-/* --- DÉCLENCHEUR PRINCIPAL DU BOUTON UNIFIÉ --- */
 async function triggerUnifiedConnection() {
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission();
   }
 
-  // Si déjà connecté au prototype, on déconnecte proprement quel que soit le canal
   if (typeof s !== 'undefined' && s.mode === 'live') {
     if (ws) { ws.close(); ws = null; }
     await disconnectDirectUsb();
@@ -1565,7 +1557,7 @@ async function triggerUnifiedConnection() {
   } else if (connPref.type === 'bt') {
     connectBluetoothProximity();
   } else if (connPref.type === 'wifi') {
-    var ip = prompt('Adresse IP ou domaine de l’ESP32 (ex: 192.168.4.1 ou IP distante) :', connPref.wifiHost);
+    var ip = prompt('Adresse IP de l’ESP32 (ex: 192.168.4.1 ou IP distante) :', connPref.wifiHost);
     if (ip && ip.trim()) {
       connPref.wifiHost = ip.trim();
       localStorage.setItem('elkapo_esp_ip', connPref.wifiHost);
@@ -1615,5 +1607,7 @@ async function triggerUnifiedConnection() {
 
   updateTopConnUI();
 })();
-  };
-  </script>
+})();
+</script>
+</body>
+</html>

@@ -1316,6 +1316,218 @@ setInterval(renderChart, 40);
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }
 })();
+  /* === 1. ALERTES SONORES & NOTIFICATIONS ANDROID === */
+var audioCtx = null;
+var soundEnabled = localStorage.getItem('elkapo_sound') !== '0';
+
+function playAlarmTone(level) {
+  if (!soundEnabled) return;
+  try {
+    var AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    if (!audioCtx) audioCtx = new AudioContext();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    var now = audioCtx.currentTime;
+    if (level === 'crit') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1100, now + 0.18);
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    } else {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+  } catch (e) {}
+}
+
+function sendSystemNotif(title, body) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    try {
+      new Notification(title, {
+        body: body,
+        icon: './icon-192.png',
+        badge: './favicon-48.png',
+        vibrate: [200, 100, 200]
+      });
+    } catch (e) {}
+  }
+}
+
+if (typeof log === 'function') {
+  var _origLog = log;
+  log = function (level, msg) {
+    _origLog(level, msg);
+    if (level === 'crit') {
+      playAlarmTone('crit');
+      sendSystemNotif('⚠️ Alarme Elkapø électrique', msg);
+    } else if (level === 'warn') {
+      playAlarmTone('warn');
+    }
+  };
+}
+
+/* === 2. BOUTON UNIFIÉ : BLUETOOTH BLE + ESP32 DIRECT + WI-FI IP === */
+var connPref = {
+  type: localStorage.getItem('elkapo_conn_type') || 'ble',
+  lanIp: localStorage.getItem('elkapo_esp_ip') || '192.168.1.50'
+};
+var ws = null;
+
+function updateTopConnUI() {
+  var dot = document.getElementById('topConnDot');
+  var lbl = document.getElementById('topConnLabel');
+  var act = document.getElementById('btnConnAction');
+  if (!dot || !lbl || !act) return;
+
+  var names = { ble: 'Bluetooth', esp_ap: 'ESP32 AP', wifi_lan: 'Wi-Fi IP' };
+
+  document.querySelectorAll('.conn-opt').forEach(function (btn) {
+    var active = btn.getAttribute('data-conn-mode') === connPref.type;
+    btn.style.background = active ? 'rgba(59,130,246,0.16)' : 'transparent';
+    var chk = btn.querySelector('.chk');
+    if (chk) chk.style.opacity = active ? '1' : '0';
+  });
+
+  if (s.mode === 'live') {
+    dot.style.background = '#22c55e';
+    dot.style.boxShadow = '0 0 8px #22c55e';
+    lbl.textContent = names[connPref.type] + ' • Actif';
+    act.textContent = 'Déconnecter le coffret';
+    act.style.background = '#dc2626';
+  } else {
+    dot.style.background = '#94a3b8';
+    dot.style.boxShadow = 'none';
+    lbl.textContent = names[connPref.type];
+    act.textContent = 'Connecter (' + names[connPref.type] + ')';
+    act.style.background = '#2563eb';
+  }
+}
+
+function connectWifiSocket(host) {
+  var url = 'ws://' + host + ':81';
+  var dot = document.getElementById('topConnDot');
+  if (dot) dot.style.background = '#f59e0b';
+
+  try {
+    if (ws) { ws.close(); ws = null; }
+    ws = new WebSocket(url);
+
+    ws.onopen = function () {
+      s.mode = 'live';
+      log('info', 'Connecté au coffret via ' + host);
+      updateTopConnUI();
+      renderAll();
+    };
+
+    ws.onmessage = function (ev) {
+      if (typeof ev.data === 'string') {
+        ev.data.split('\n').forEach(function (line) {
+          if (line.trim()) handleLine(line.trim());
+        });
+      }
+    };
+
+    ws.onclose = function () {
+      if (s.mode === 'live') {
+        s.mode = 'sim';
+        log('warn', 'Liaison ESP32 interrompue — retour simulation');
+        updateTopConnUI();
+        renderAll();
+      }
+    };
+
+    ws.onerror = function () {
+      log('crit', 'Échec connexion ESP32 (' + host + ')');
+      updateTopConnUI();
+    };
+  } catch (e) {
+    log('crit', 'Erreur liaison : ' + e.message);
+  }
+}
+
+function triggerUnifiedConnection() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  if (s.mode === 'live') {
+    if (ws) { ws.close(); ws = null; }
+    if (typeof disconnect === 'function') disconnect();
+    s.mode = 'sim';
+    updateTopConnUI();
+    renderAll();
+    return;
+  }
+
+  if (connPref.type === 'ble') {
+    if (typeof connect === 'function') connect();
+  } else if (connPref.type === 'esp_ap') {
+    connectWifiSocket('192.168.4.1');
+  } else if (connPref.type === 'wifi_lan') {
+    var ip = prompt('Adresse IP de l’ESP32 sur votre réseau Wi-Fi :', connPref.lanIp);
+    if (ip && ip.trim()) {
+      connPref.lanIp = ip.trim();
+      localStorage.setItem('elkapo_esp_ip', connPref.lanIp);
+      connectWifiSocket(connPref.lanIp);
+    }
+  }
+}
+
+(function initTopConnMenu() {
+  var btnTop = document.getElementById('btnTopConnect');
+  var menu = document.getElementById('connMenu');
+  var btnAct = document.getElementById('btnConnAction');
+  if (!btnTop || !menu || !btnAct) return;
+
+  btnTop.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var isHidden = menu.hasAttribute('hidden');
+    if (isHidden) {
+      menu.removeAttribute('hidden');
+      btnTop.setAttribute('aria-expanded', 'true');
+    } else {
+      menu.setAttribute('hidden', '');
+      btnTop.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.querySelectorAll('.conn-opt').forEach(function (opt) {
+    opt.addEventListener('click', function (e) {
+      e.stopPropagation();
+      connPref.type = opt.getAttribute('data-conn-mode');
+      localStorage.setItem('elkapo_conn_type', connPref.type);
+      updateTopConnUI();
+    });
+  });
+
+  btnAct.addEventListener('click', function (e) {
+    e.stopPropagation();
+    menu.setAttribute('hidden', '');
+    btnTop.setAttribute('aria-expanded', 'false');
+    triggerUnifiedConnection();
+  });
+
+  document.addEventListener('click', function () {
+    menu.setAttribute('hidden', '');
+    btnTop.setAttribute('aria-expanded', 'false');
+  });
+
+  updateTopConnUI();
+})();
 </script>
 </body>
 </html>

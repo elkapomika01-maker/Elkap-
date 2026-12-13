@@ -372,37 +372,47 @@ select:focus-visible, input:focus-visible, button:focus-visible, .chip:focus-vis
   <div class="titles">
     <h1>Elkapø <em>Électrique</em></h1>
     <p>Surveillance &amp; Contrôle – Tableau Triphasé</p>
-  </div>
- <div class="conn-hub" id="connHub" style="position:relative; display:inline-flex; align-items:center;">
-        <button type="button" class="chip" id="btnTopConnect" aria-haspopup="true" aria-expanded="false" aria-label="État de la liaison avec le coffret" style="cursor:pointer;">
+       </div>
+  <div class="conn-hub" id="connHub" style="position:relative; display:inline-flex; align-items:center;">
+        <button type="button" class="chip" id="chip" data-level="" aria-haspopup="true" aria-expanded="false" aria-label="État de la liaison avec le coffret" title="État de la liaison" style="cursor:pointer;">
           <i id="topConnDot"></i>
-          <span class="chip-t" id="topConnLabel">Bluetooth</span>
+          <span class="chip-t" id="chipT">Simulation</span>
           <svg class="ic"><use href="#i-bt"/></svg>
           <span style="opacity:.7; font-size:10px; margin-left:2px;">▾</span>
         </button>
 
-        <div id="connMenu" hidden style="position:absolute; right:0; top:calc(100% + 8px); width:235px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px; box-shadow:0 14px 34px rgba(0,0,0,.45); z-index:999; backdrop-filter:blur(14px);">
+        <div id="connMenu" hidden style="position:absolute; right:0; top:calc(100% + 8px); width:245px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:8px; box-shadow:0 14px 34px rgba(0,0,0,.45); z-index:999; backdrop-filter:blur(14px);">
           <div style="font-size:11px; text-transform:uppercase; letter-spacing:.06em; opacity:.6; padding:4px 8px 6px;">Liaison coffret</div>
 
-          <button type="button" data-conn-mode="ble" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:9px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+          <button type="button" data-conn-mode="sim" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+            <span>⚡ Mode Simulation</span>
+            <span class="chk" style="opacity:0;">✓</span>
+          </button>
+
+          <button type="button" data-conn-mode="ble" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
             <span>🔵 Bluetooth BLE (ESP32)</span>
             <span class="chk" style="opacity:0;">✓</span>
           </button>
 
-          <button type="button" data-conn-mode="esp_ap" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:9px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
-            <span>📡 ESP32 Direct (AP)</span>
+          <button type="button" data-conn-mode="esp_ap" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+            <span>📡 ESP32 Direct (Wi-Fi AP)</span>
             <span class="chk" style="opacity:0;">✓</span>
           </button>
 
-          <button type="button" data-conn-mode="wifi_lan" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:9px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
-            <span>📶 Wi-Fi Local (IP)</span>
+          <button type="button" data-conn-mode="wifi_lan" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+            <span>📶 Wi-Fi Local (IP ESP32)</span>
+            <span class="chk" style="opacity:0;">✓</span>
+          </button>
+
+          <button type="button" data-conn-mode="hc05_bridge" class="conn-opt" style="width:100%; text-align:left; background:transparent; border:0; color:var(--txt); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px;">
+            <span>🔌 Passerelle HC-05 / Série</span>
             <span class="chk" style="opacity:0;">✓</span>
           </button>
 
           <div style="height:1px; background:var(--line); margin:6px 4px;"></div>
 
           <button type="button" id="btnConnAction" style="width:100%; border:0; border-radius:10px; padding:9px 10px; font-weight:700; font-size:13px; cursor:pointer; background:#2563eb; color:#fff;">
-            Connecter maintenant
+            Appliquer / Connecter
           </button>
         </div>
       </div>
@@ -1378,22 +1388,26 @@ if (typeof log === 'function') {
       playAlarmTone('warn');
     }
   };
-}
-
-/* === 2. BOUTON UNIFIÉ : BLUETOOTH BLE + ESP32 DIRECT + WI-FI IP === */
+  /* === 2. BOUTON UNIFIÉ : SIMULATION + ESP32 (BLE / AP / WI-FI) + PASSERELLE HC-05 === */
 var connPref = {
-  type: localStorage.getItem('elkapo_conn_type') || 'ble',
+  type: localStorage.getItem('elkapo_conn_type') || 'sim',
   lanIp: localStorage.getItem('elkapo_esp_ip') || '192.168.1.50'
 };
 var ws = null;
 
 function updateTopConnUI() {
   var dot = document.getElementById('topConnDot');
-  var lbl = document.getElementById('topConnLabel');
+  var lbl = document.getElementById('chipT');
   var act = document.getElementById('btnConnAction');
-  if (!dot || !lbl || !act) return;
+  if (!lbl || !act) return;
 
-  var names = { ble: 'Bluetooth', esp_ap: 'ESP32 AP', wifi_lan: 'Wi-Fi IP' };
+  var names = {
+    sim: 'Simulation',
+    ble: 'Bluetooth BLE',
+    esp_ap: 'ESP32 AP',
+    wifi_lan: 'Wi-Fi IP',
+    hc05_bridge: 'HC-05 / Pont'
+  };
 
   document.querySelectorAll('.conn-opt').forEach(function (btn) {
     var active = btn.getAttribute('data-conn-mode') === connPref.type;
@@ -1402,23 +1416,27 @@ function updateTopConnUI() {
     if (chk) chk.style.opacity = active ? '1' : '0';
   });
 
-  if (s.mode === 'live') {
-    dot.style.background = '#22c55e';
-    dot.style.boxShadow = '0 0 8px #22c55e';
-    lbl.textContent = names[connPref.type] + ' • Actif';
-    act.textContent = 'Déconnecter le coffret';
+  if (typeof s !== 'undefined' && s.mode === 'live') {
+    if (dot) {
+      dot.style.background = '#22c55e';
+      dot.style.boxShadow = '0 0 8px #22c55e';
+    }
+    lbl.textContent = (names[connPref.type] || 'Coffret') + ' • Actif';
+    act.textContent = 'Déconnecter (Retour Simulation)';
     act.style.background = '#dc2626';
   } else {
-    dot.style.background = '#94a3b8';
-    dot.style.boxShadow = 'none';
-    lbl.textContent = names[connPref.type];
-    act.textContent = 'Connecter (' + names[connPref.type] + ')';
+    if (dot) {
+      dot.style.background = connPref.type === 'sim' ? '#38bdf8' : '#94a3b8';
+      dot.style.boxShadow = 'none';
+    }
+    lbl.textContent = connPref.type === 'sim' ? 'Simulation' : 'Sim • ' + names[connPref.type];
+    act.textContent = connPref.type === 'sim' ? 'Rester en Simulation' : 'Connecter (' + names[connPref.type] + ')';
     act.style.background = '#2563eb';
   }
 }
 
-function connectWifiSocket(host) {
-  var url = 'ws://' + host + ':81';
+function connectWifiSocket(host, port) {
+  var url = 'ws://' + host + ':' + (port || 81);
   var dot = document.getElementById('topConnDot');
   if (dot) dot.style.background = '#f59e0b';
 
@@ -1427,14 +1445,14 @@ function connectWifiSocket(host) {
     ws = new WebSocket(url);
 
     ws.onopen = function () {
-      s.mode = 'live';
-      log('info', 'Connecté au coffret via ' + host);
+      if (typeof s !== 'undefined') s.mode = 'live';
+      if (typeof log === 'function') log('info', 'Connecté au coffret via ' + host);
       updateTopConnUI();
-      renderAll();
+      if (typeof renderAll === 'function') renderAll();
     };
 
     ws.onmessage = function (ev) {
-      if (typeof ev.data === 'string') {
+      if (typeof ev.data === 'string' && typeof handleLine === 'function') {
         ev.data.split('\n').forEach(function (line) {
           if (line.trim()) handleLine(line.trim());
         });
@@ -1442,20 +1460,20 @@ function connectWifiSocket(host) {
     };
 
     ws.onclose = function () {
-      if (s.mode === 'live') {
+      if (typeof s !== 'undefined' && s.mode === 'live') {
         s.mode = 'sim';
-        log('warn', 'Liaison ESP32 interrompue — retour simulation');
+        if (typeof log === 'function') log('warn', 'Liaison interrompue — reprise de la simulation');
         updateTopConnUI();
-        renderAll();
+        if (typeof renderAll === 'function') renderAll();
       }
     };
 
     ws.onerror = function () {
-      log('crit', 'Échec connexion ESP32 (' + host + ')');
+      if (typeof log === 'function') log('crit', 'Impossible de joindre le module (' + host + ')');
       updateTopConnUI();
     };
   } catch (e) {
-    log('crit', 'Erreur liaison : ' + e.message);
+    if (typeof log === 'function') log('crit', 'Erreur liaison : ' + e.message);
   }
 }
 
@@ -1464,31 +1482,40 @@ function triggerUnifiedConnection() {
     Notification.requestPermission();
   }
 
-  if (s.mode === 'live') {
+  if (typeof s !== 'undefined' && s.mode === 'live') {
     if (ws) { ws.close(); ws = null; }
     if (typeof disconnect === 'function') disconnect();
     s.mode = 'sim';
     updateTopConnUI();
-    renderAll();
+    if (typeof renderAll === 'function') renderAll();
     return;
   }
 
-  if (connPref.type === 'ble') {
+  if (connPref.type === 'sim') {
+    if (typeof s !== 'undefined') s.mode = 'sim';
+    updateTopConnUI();
+    if (typeof renderAll === 'function') renderAll();
+  } else if (connPref.type === 'ble') {
     if (typeof connect === 'function') connect();
   } else if (connPref.type === 'esp_ap') {
-    connectWifiSocket('192.168.4.1');
+    connectWifiSocket('192.168.4.1', 81);
   } else if (connPref.type === 'wifi_lan') {
-    var ip = prompt('Adresse IP de l’ESP32 sur votre réseau Wi-Fi :', connPref.lanIp);
+    var ip = prompt('Adresse IP de l’ESP32 sur le réseau Wi-Fi :', connPref.lanIp);
     if (ip && ip.trim()) {
       connPref.lanIp = ip.trim();
       localStorage.setItem('elkapo_esp_ip', connPref.lanIp);
-      connectWifiSocket(connPref.lanIp);
+      connectWifiSocket(connPref.lanIp, 81);
+    }
+  } else if (connPref.type === 'hc05_bridge') {
+    var bridge = prompt('IP de la passerelle locale HC-05 / Série (ex: 127.0.0.1) :', '127.0.0.1');
+    if (bridge && bridge.trim()) {
+      connectWifiSocket(bridge.trim(), 8765);
     }
   }
 }
 
 (function initTopConnMenu() {
-  var btnTop = document.getElementById('btnTopConnect');
+  var btnTop = document.getElementById('chip');
   var menu = document.getElementById('connMenu');
   var btnAct = document.getElementById('btnConnAction');
   if (!btnTop || !menu || !btnAct) return;
@@ -1528,6 +1555,5 @@ function triggerUnifiedConnection() {
 
   updateTopConnUI();
 })();
+}
 </script>
-</body>
-</html>
